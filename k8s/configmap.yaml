@@ -1,0 +1,10 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: rag-gateway-config
+  labels:
+    app: rag-gateway
+data:
+  OLLAMA_HOST: "http://host.docker.internal:11434"
+  QDRANT_URL: "http://host.docker.internal:6333"
+  REDIS_URL: "redis://host.docker.internal:6379"

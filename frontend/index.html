@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LLM RAG Gateway</title>
+<style>
+  :root {
+    --bg: #0f1115;
+    --panel: #171a21;
+    --panel-border: #262b36;
+    --text: #e6e9ef;
+    --text-dim: #9aa3b2;
+    --accent: #5b8cff;
+    --green: #3ddc84;
+    --amber: #f5a524;
+    --blue: #4fc3f7;
+    --red: #ff6b6b;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    line-height: 1.5;
+  }
+
+  .wrap {
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 32px 20px 64px;
+  }
+
+  header h1 {
+    margin: 0 0 6px;
+    font-size: 1.8rem;
+    letter-spacing: -0.02em;
+  }
+
+  header p {
+    margin: 0 0 32px;
+    color: var(--text-dim);
+    max-width: 640px;
+  }
+
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--panel-border);
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 24px;
+  }
+
+  .ask-row {
+    display: flex;
+    gap: 10px;
+  }
+
+  #question {
+    flex: 1;
+    background: #0d0f14;
+    border: 1px solid var(--panel-border);
+    border-radius: 8px;
+    color: var(--text);
+    padding: 12px 14px;
+    font-size: 0.95rem;
+    outline: none;
+  }
+
+  #question:focus {
+    border-color: var(--accent);
+  }
+
+  #ask-btn {
+    background: var(--accent);
+    color: white;
+    border: none;
+    border-radius: 8px;
+    padding: 12px 22px;
+    font-size: 0.95rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: opacity 0.15s;
+  }
+
+  #ask-btn:hover { opacity: 0.9; }
+  #ask-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+  #result {
+    margin-top: 20px;
+  }
+
+  .answer-text {
+    white-space: pre-wrap;
+    margin: 0 0 14px;
+  }
+
+  .meta-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+  }
+
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 0.8rem;
+    font-weight: 600;
+  }
+
+  .badge-tier-small { background: rgba(61, 220, 132, 0.15); color: var(--green); border: 1px solid rgba(61, 220, 132, 0.35); }
+  .badge-tier-large { background: rgba(245, 165, 36, 0.15); color: var(--amber); border: 1px solid rgba(245, 165, 36, 0.35); }
+  .badge-tier-cache { background: rgba(79, 195, 247, 0.15); color: var(--blue); border: 1px solid rgba(79, 195, 247, 0.35); }
+  .badge-tier-other { background: rgba(154, 163, 178, 0.15); color: var(--text-dim); border: 1px solid rgba(154, 163, 178, 0.35); }
+
+  .stat {
+    font-size: 0.85rem;
+    color: var(--text-dim);
+  }
+
+  .stat strong {
+    color: var(--text);
+  }
+
+  .status {
+    color: var(--text-dim);
+    font-size: 0.9rem;
+  }
+
+  .error {
+    color: var(--red);
+    font-size: 0.9rem;
+  }
+
+  .spinner {
+    display: inline-block;
+    width: 14px;
+    height: 14px;
+    border: 2px solid var(--panel-border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+    vertical-align: middle;
+    margin-right: 8px;
+  }
+
+  @keyframes spin {
+    to { transform: rotate(360deg); }
+  }
+
+  section.dashboards h2 {
+    font-size: 1.2rem;
+    margin: 40px 0 16px;
+  }
+
+  .dash-panel h3 {
+    margin: 0 0 12px;
+    font-size: 1rem;
+    color: var(--text-dim);
+    font-weight: 500;
+  }
+
+  .dash-panel iframe {
+    width: 100%;
+    height: 420px;
+    border: none;
+    border-radius: 8px;
+    background: #0d0f14;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>LLM RAG Gateway</h1>
+    <p>
+      Ask a question and the gateway routes it to the cheapest capable model,
+      answers it using retrieved context, and reports the cost and
+      groundedness of the answer alongside live Grafana dashboards below.
+    </p>
+  </header>
+
+  <div class="panel">
+    <div class="ask-row">
+      <input type="text" id="question" placeholder="Ask a question..." autocomplete="off">
+      <button id="ask-btn">Ask</button>
+    </div>
+    <div id="result"></div>
+  </div>
+
+  <section class="dashboards">
+    <h2>Dashboards</h2>
+
+    <div class="panel dash-panel">
+      <h3>Cost</h3>
+      <iframe src="http://localhost:3000/d/rag-cost/rag-cost?orgId=1&kiosk" loading="lazy"></iframe>
+    </div>
+
+    <div class="panel dash-panel">
+      <h3>Quality</h3>
+      <iframe src="http://localhost:3000/d/rag-quality/rag-quality?orgId=1&kiosk" loading="lazy"></iframe>
+    </div>
+
+    <div class="panel dash-panel">
+      <h3>SRE</h3>
+      <iframe src="http://localhost:3000/d/rag-sre/rag-sre?orgId=1&kiosk" loading="lazy"></iframe>
+    </div>
+  </section>
+</div>
+
+<script>
+  const API_URL = "http://localhost:8000/query";
+
+  const questionInput = document.getElementById("question");
+  const askBtn = document.getElementById("ask-btn");
+  const resultEl = document.getElementById("result");
+
+  function tierBadgeClass(tier) {
+    if (tier === "small") return "badge-tier-small";
+    if (tier === "large") return "badge-tier-large";
+    if (tier === "cache") return "badge-tier-cache";
+    return "badge-tier-other";
+  }
+
+  function escapeHtml(str) {
+    const div = document.createElement("div");
+    div.textContent = str;
+    return div.innerHTML;
+  }
+
+  async function askQuestion() {
+    const question = questionInput.value.trim();
+    if (!question) return;
+
+    askBtn.disabled = true;
+    resultEl.innerHTML = '<div class="status"><span class="spinner"></span>Asking...</div>';
+
+    try {
+      const res = await fetch(API_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ question }),
+      });
+
+      if (!res.ok) {
+        throw new Error(`Request failed with status ${res.status}`);
+      }
+
+      const data = await res.json();
+
+      if (data.error) {
+        resultEl.innerHTML = `<div class="error">Error: ${escapeHtml(data.error)}</div>`;
+        return;
+      }
+
+      const tier = data.tier ?? "unknown";
+      const cost = typeof data.cost_usd === "number" ? `$${data.cost_usd.toFixed(6)}` : "n/a";
+      const groundedness = typeof data.groundedness === "number" ? data.groundedness.toFixed(3) : "n/a";
+
+      resultEl.innerHTML = `
+        <p class="answer-text">${escapeHtml(data.answer ?? "(no answer returned)")}</p>
+        <div class="meta-row">
+          <span class="badge ${tierBadgeClass(tier)}">${escapeHtml(tier)}</span>
+          <span class="stat">cost: <strong>${cost}</strong></span>
+          <span class="stat">groundedness: <strong>${groundedness}</strong></span>
+        </div>
+      `;
+    } catch (err) {
+      resultEl.innerHTML = `<div class="error">Failed to reach the API: ${escapeHtml(err.message)}</div>`;
+    } finally {
+      askBtn.disabled = false;
+    }
+  }
+
+  askBtn.addEventListener("click", askQuestion);
+  questionInput.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") askQuestion();
+  });
+</script>
+</body>
+</html>

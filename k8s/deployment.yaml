@@ -1,0 +1,51 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: rag-gateway
+  labels:
+    app: rag-gateway
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: rag-gateway
+  template:
+    metadata:
+      labels:
+        app: rag-gateway
+    spec:
+      # host.docker.internal resolves automatically on Docker Desktop's K8s
+      # (same DNS injection Docker Desktop gives plain containers), so no
+      # hostAliases entry is needed here. Kubernetes hostAliases.ip also
+      # requires a literal IP — it doesn't accept Docker's "host-gateway"
+      # sentinel value used in extra_hosts.
+      containers:
+        - name: rag-gateway
+          image: rag-gateway:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8000
+          envFrom:
+            - configMapRef:
+                name: rag-gateway-config
+            - secretRef:
+                name: rag-gateway-secret
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
